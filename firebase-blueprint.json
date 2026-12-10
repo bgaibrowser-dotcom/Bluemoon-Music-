@@ -1,0 +1,395 @@
+{
+  "entities": {
+    "UserAccount": {
+      "title": "UserAccount",
+      "description": "Private user account, preferences, and subscription state.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "email": { "type": "string", "format": "email", "maxLength": 254 },
+        "displayName": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "photoURL": { "type": "string", "maxLength": 1024 },
+        "role": { "type": "string", "enum": ["user", "admin"] },
+        "status": { "type": "string", "enum": ["active", "suspended"] },
+        "subscriptionPlan": { "type": "string", "enum": ["free", "premium_monthly", "premium_yearly"] },
+        "subscriptionStatus": { "type": "string", "enum": ["active", "inactive", "pending"] },
+        "notifyNewReleases": { "type": "boolean" },
+        "notifyFeatured": { "type": "boolean" },
+        "notifyAnnouncements": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "email", "displayName", "role", "status", "subscriptionPlan", "subscriptionStatus", "createdAt", "updatedAt"]
+    },
+    "AdminMember": {
+      "title": "AdminMember",
+      "description": "Authorized administrator membership record.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "email": { "type": "string", "format": "email", "maxLength": 254 },
+        "grantedBy": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "email", "createdAt"]
+    },
+    "SongRecord": {
+      "title": "SongRecord",
+      "description": "Authorized music catalog track managed by Admin.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "title": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "artist": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "album": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "language": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "genre": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "category": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "durationSec": { "type": "integer" },
+        "releaseDate": { "type": "string", "maxLength": 32 },
+        "artworkUrl": { "type": "string", "maxLength": 1024 },
+        "audioUrl": { "type": "string", "maxLength": 1024 },
+        "lyrics": { "type": "string", "maxLength": 20000 },
+        "copyrightOwner": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "licenseStatus": { "type": "string", "enum": ["verified_cc", "public_domain", "original_licensed", "pending_review"] },
+        "isFeatured": { "type": "boolean" },
+        "isTrending": { "type": "boolean" },
+        "isActive": { "type": "boolean" },
+        "playCount": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "title", "artist", "album", "language", "genre", "durationSec", "copyrightOwner", "licenseStatus", "isActive", "createdAt", "updatedAt"]
+    },
+    "ArtistRecord": {
+      "title": "ArtistRecord",
+      "description": "Music artist profile.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "primaryLanguage": { "type": "string", "maxLength": 64 },
+        "bio": { "type": "string", "maxLength": 2000 },
+        "verified": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "name", "primaryLanguage", "createdAt"]
+    },
+    "AlbumRecord": {
+      "title": "AlbumRecord",
+      "description": "Music album record.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "title": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "artist": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "language": { "type": "string", "maxLength": 64 },
+        "genre": { "type": "string", "maxLength": 64 },
+        "releaseDate": { "type": "string", "maxLength": 32 },
+        "artworkUrl": { "type": "string", "maxLength": 1024 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "title", "artist", "createdAt"]
+    },
+    "TaxonomyItem": {
+      "title": "TaxonomyItem",
+      "description": "Genre or Language taxonomy item.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "description": { "type": "string", "maxLength": 300 },
+        "isActive": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "name", "isActive", "createdAt"]
+    },
+    "Playlist": {
+      "title": "Playlist",
+      "description": "User or curated playlist metadata.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerName": { "type": "string", "maxLength": 100 },
+        "title": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "description": { "type": "string", "maxLength": 500 },
+        "isPublic": { "type": "boolean" },
+        "isFeatured": { "type": "boolean" },
+        "songCount": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "title", "isPublic", "isFeatured", "songCount", "createdAt", "updatedAt"]
+    },
+    "PlaylistItem": {
+      "title": "PlaylistItem",
+      "description": "Song entry inside a playlist subcollection.",
+      "type": "object",
+      "properties": {
+        "songId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "addedBy": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "position": { "type": "integer" },
+        "addedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["songId", "addedBy", "position", "addedAt"]
+    },
+    "UserFavorite": {
+      "title": "UserFavorite",
+      "description": "User favorited track.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "songId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "songId", "createdAt"]
+    },
+    "ListeningHistory": {
+      "title": "ListeningHistory",
+      "description": "User playback history entry.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "songId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "title": { "type": "string", "maxLength": 200 },
+        "artist": { "type": "string", "maxLength": 200 },
+        "playedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "songId", "playedAt"]
+    },
+    "AuthorizedDownload": {
+      "title": "AuthorizedDownload",
+      "description": "Authorized offline track download record.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "songId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "licenseStatus": { "type": "string", "enum": ["verified_cc", "public_domain", "original_licensed"] },
+        "downloadedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "songId", "licenseStatus", "downloadedAt"]
+    },
+    "SubscriptionRecord": {
+      "title": "SubscriptionRecord",
+      "description": "Subscription history and plan status.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "plan": { "type": "string", "enum": ["free", "premium_monthly", "premium_yearly"] },
+        "status": { "type": "string", "enum": ["active", "pending_verification", "expired", "cancelled"] },
+        "paymentId": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "plan", "status", "createdAt"]
+    },
+    "PaymentRecord": {
+      "title": "PaymentRecord",
+      "description": "Payment verification record (never auto-activates without admin/gateway verification).",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "userEmail": { "type": "string", "maxLength": 254 },
+        "plan": { "type": "string", "enum": ["premium_monthly", "premium_yearly"] },
+        "amountInr": { "type": "number" },
+        "gateway": { "type": "string", "maxLength": 64 },
+        "transactionRef": { "type": "string", "maxLength": 128 },
+        "status": { "type": "string", "enum": ["pending_verification", "verified", "rejected"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "plan", "amountInr", "gateway", "status", "createdAt"]
+    },
+    "AdvertisementSlot": {
+      "title": "AdvertisementSlot",
+      "description": "Monetization advertisement placement configuration.",
+      "type": "object",
+      "properties": {
+        "placement": { "type": "string", "enum": ["header", "homepage", "footer", "banner"] },
+        "title": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "bodyText": { "type": "string", "maxLength": 400 },
+        "linkUrl": { "type": "string", "maxLength": 512 },
+        "adsenseSlotId": { "type": "string", "maxLength": 64 },
+        "isActive": { "type": "boolean" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["placement", "title", "isActive", "updatedAt"]
+    },
+    "NotificationItem": {
+      "title": "NotificationItem",
+      "description": "Platform announcement or release notification.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "message": { "type": "string", "minLength": 1, "maxLength": 1000 },
+        "category": { "type": "string", "enum": ["new_release", "featured", "album", "announcement", "account"] },
+        "targetUid": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["title", "message", "category", "targetUid", "createdAt"]
+    },
+    "CopyrightLicense": {
+      "title": "CopyrightLicense",
+      "description": "Copyright license verification record.",
+      "type": "object",
+      "properties": {
+        "songId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "songTitle": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "copyrightOwner": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "licenseType": { "type": "string", "maxLength": 100 },
+        "documentRef": { "type": "string", "maxLength": 500 },
+        "status": { "type": "string", "enum": ["approved", "pending", "revoked"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["songId", "songTitle", "copyrightOwner", "licenseType", "status", "createdAt"]
+    },
+    "CopyrightReport": {
+      "title": "CopyrightReport",
+      "description": "DMCA / copyright takedown report.",
+      "type": "object",
+      "properties": {
+        "reporterUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "reporterEmail": { "type": "string", "maxLength": 254 },
+        "songId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "songTitle": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "reason": { "type": "string", "minLength": 3, "maxLength": 200 },
+        "details": { "type": "string", "maxLength": 2000 },
+        "status": { "type": "string", "enum": ["open", "reviewing", "removed", "dismissed"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["reporterUid", "songId", "songTitle", "reason", "status", "createdAt"]
+    },
+    "FeedbackEntry": {
+      "title": "FeedbackEntry",
+      "description": "User feedback, contact inquiry, or support ticket.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "name": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "email": { "type": "string", "maxLength": 254 },
+        "kind": { "type": "string", "enum": ["feedback", "support", "contact"] },
+        "subject": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "message": { "type": "string", "minLength": 1, "maxLength": 2000 },
+        "status": { "type": "string", "enum": ["open", "resolved"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "name", "kind", "subject", "message", "status", "createdAt"]
+    },
+    "SiteSettings": {
+      "title": "SiteSettings",
+      "description": "Global platform configuration managed by Admin.",
+      "type": "object",
+      "properties": {
+        "siteTitle": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "tagline": { "type": "string", "maxLength": 200 },
+        "contactEmail": { "type": "string", "maxLength": 254 },
+        "location": { "type": "string", "maxLength": 160 },
+        "defaultTheme": { "type": "string", "enum": ["dark", "light"] },
+        "adsenseClientId": { "type": "string", "maxLength": 64 },
+        "adsEnabled": { "type": "boolean" },
+        "footerCopyright": { "type": "string", "maxLength": 200 },
+        "instagramUrl": { "type": "string", "maxLength": 256 },
+        "youtubeUrl": { "type": "string", "maxLength": 256 },
+        "xUrl": { "type": "string", "maxLength": 256 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["siteTitle", "tagline", "contactEmail", "location", "defaultTheme", "adsEnabled", "updatedAt"]
+    },
+    "DailyAnalytics": {
+      "title": "DailyAnalytics",
+      "description": "Real visitor and listening session telemetry per day.",
+      "type": "object",
+      "properties": {
+        "dateKey": { "type": "string", "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$" },
+        "visits": { "type": "integer" },
+        "sessions": { "type": "integer" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["dateKey", "visits", "sessions", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserAccount" },
+      "description": "Private user profile and preferences."
+    },
+    "/admins/{userId}": {
+      "schema": { "$ref": "#/entities/AdminMember" },
+      "description": "Admin role grants."
+    },
+    "/songs/{songId}": {
+      "schema": { "$ref": "#/entities/SongRecord" },
+      "description": "Admin-managed music catalog additions and overrides."
+    },
+    "/artists/{artistId}": {
+      "schema": { "$ref": "#/entities/ArtistRecord" },
+      "description": "Admin-managed artist directory."
+    },
+    "/albums/{albumId}": {
+      "schema": { "$ref": "#/entities/AlbumRecord" },
+      "description": "Admin-managed albums."
+    },
+    "/genres/{genreId}": {
+      "schema": { "$ref": "#/entities/TaxonomyItem" },
+      "description": "Admin-managed genres."
+    },
+    "/languages/{languageId}": {
+      "schema": { "$ref": "#/entities/TaxonomyItem" },
+      "description": "Admin-managed languages."
+    },
+    "/playlists/{playlistId}": {
+      "schema": { "$ref": "#/entities/Playlist" },
+      "description": "User and public playlists."
+    },
+    "/playlists/{playlistId}/items/{itemId}": {
+      "schema": { "$ref": "#/entities/PlaylistItem" },
+      "description": "Songs inside a playlist."
+    },
+    "/users/{userId}/favorites/{songId}": {
+      "schema": { "$ref": "#/entities/UserFavorite" },
+      "description": "User favorited tracks."
+    },
+    "/users/{userId}/history/{historyId}": {
+      "schema": { "$ref": "#/entities/ListeningHistory" },
+      "description": "User listening history."
+    },
+    "/users/{userId}/downloads/{songId}": {
+      "schema": { "$ref": "#/entities/AuthorizedDownload" },
+      "description": "User authorized downloads."
+    },
+    "/subscriptions/{subscriptionId}": {
+      "schema": { "$ref": "#/entities/SubscriptionRecord" },
+      "description": "Subscription records."
+    },
+    "/payments/{paymentId}": {
+      "schema": { "$ref": "#/entities/PaymentRecord" },
+      "description": "Payment verification requests."
+    },
+    "/advertisements/{adId}": {
+      "schema": { "$ref": "#/entities/AdvertisementSlot" },
+      "description": "Ad placement configurations."
+    },
+    "/notifications/{notificationId}": {
+      "schema": { "$ref": "#/entities/NotificationItem" },
+      "description": "Platform and user notifications."
+    },
+    "/copyright_licenses/{licenseId}": {
+      "schema": { "$ref": "#/entities/CopyrightLicense" },
+      "description": "Copyright license verification registry."
+    },
+    "/copyright_reports/{reportId}": {
+      "schema": { "$ref": "#/entities/CopyrightReport" },
+      "description": "Copyright and takedown reports."
+    },
+    "/feedback/{feedbackId}": {
+      "schema": { "$ref": "#/entities/FeedbackEntry" },
+      "description": "User feedback, support, and contact forms."
+    },
+    "/settings/{settingId}": {
+      "schema": { "$ref": "#/entities/SiteSettings" },
+      "description": "Website settings document."
+    },
+    "/analytics_daily/{dateKey}": {
+      "schema": { "$ref": "#/entities/DailyAnalytics" },
+      "description": "Daily real session/visit analytics."
+    }
+  }
+}

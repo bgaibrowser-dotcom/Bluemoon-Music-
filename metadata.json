@@ -1,0 +1,6 @@
+{
+  "name": "BLUEMOON MUSIC",
+  "description": "Your Music. Your Mood. Your World. Modern music streaming platform by BLUEMOON CK ENTERPRISES, Hojai, Assam, India.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

@@ -1,0 +1,654 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Startup connection check document
+    match /test/connection {
+      allow get: if true;
+    }
+
+    // Core primitives
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isVerifiedUser() && request.auth.uid == userId;
+    }
+
+    function isAdmin() {
+      return isVerifiedUser() && (
+        request.auth.token.email == 'blumoonckenterprises@gmail.com' ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isValidTimestamp(val) {
+      return val is timestamp;
+    }
+
+    // Entity validation helpers
+    function isValidUser(data, userId) {
+      return data.keys().hasAll(['uid', 'email', 'displayName', 'role', 'status', 'subscriptionPlan', 'subscriptionStatus', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['uid', 'email', 'displayName', 'photoURL', 'role', 'status', 'subscriptionPlan', 'subscriptionStatus', 'notifyNewReleases', 'notifyFeatured', 'notifyAnnouncements', 'createdAt', 'updatedAt']) &&
+        data.uid is string && data.uid == userId && data.uid.size() <= 128 &&
+        data.email is string && data.email.size() >= 3 && data.email.size() <= 254 &&
+        data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 100 &&
+        (!('photoURL' in data) || (data.photoURL is string && data.photoURL.size() <= 1024)) &&
+        data.role in ['user', 'admin'] &&
+        data.status in ['active', 'suspended'] &&
+        data.subscriptionPlan in ['free', 'premium_monthly', 'premium_yearly'] &&
+        data.subscriptionStatus in ['active', 'inactive', 'pending'] &&
+        (!('notifyNewReleases' in data) || data.notifyNewReleases is bool) &&
+        (!('notifyFeatured' in data) || data.notifyFeatured is bool) &&
+        (!('notifyAnnouncements' in data) || data.notifyAnnouncements is bool) &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidAdminMember(data, adminId) {
+      return data.keys().hasAll(['uid', 'email', 'createdAt']) &&
+        data.keys().hasOnly(['uid', 'email', 'grantedBy', 'createdAt']) &&
+        data.uid is string && data.uid == adminId && data.uid.size() <= 128 &&
+        data.email is string && data.email.size() >= 3 && data.email.size() <= 254 &&
+        (!('grantedBy' in data) || (data.grantedBy is string && data.grantedBy.size() <= 128)) &&
+        isValidTimestamp(data.createdAt);
+    }
+
+    function isValidSong(data, songId) {
+      return data.keys().hasAll(['id', 'title', 'artist', 'album', 'language', 'genre', 'durationSec', 'copyrightOwner', 'licenseStatus', 'isActive', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['id', 'title', 'artist', 'album', 'language', 'genre', 'category', 'durationSec', 'releaseDate', 'artworkUrl', 'audioUrl', 'lyrics', 'copyrightOwner', 'licenseStatus', 'isFeatured', 'isTrending', 'isActive', 'playCount', 'createdAt', 'updatedAt']) &&
+        data.id is string && data.id == songId && data.id.size() <= 128 &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 200 &&
+        data.artist is string && data.artist.size() >= 1 && data.artist.size() <= 200 &&
+        data.album is string && data.album.size() >= 1 && data.album.size() <= 200 &&
+        data.language is string && data.language.size() >= 1 && data.language.size() <= 64 &&
+        data.genre is string && data.genre.size() >= 1 && data.genre.size() <= 64 &&
+        (!('category' in data) || (data.category is string && data.category.size() <= 64)) &&
+        data.durationSec is int && data.durationSec >= 1 && data.durationSec <= 14400 &&
+        (!('releaseDate' in data) || (data.releaseDate is string && data.releaseDate.size() <= 32)) &&
+        (!('artworkUrl' in data) || (data.artworkUrl is string && data.artworkUrl.size() <= 1024)) &&
+        (!('audioUrl' in data) || (data.audioUrl is string && data.audioUrl.size() <= 1024)) &&
+        (!('lyrics' in data) || (data.lyrics is string && data.lyrics.size() <= 20000)) &&
+        data.copyrightOwner is string && data.copyrightOwner.size() >= 1 && data.copyrightOwner.size() <= 200 &&
+        data.licenseStatus in ['verified_cc', 'public_domain', 'original_licensed', 'pending_review'] &&
+        (!('isFeatured' in data) || data.isFeatured is bool) &&
+        (!('isTrending' in data) || data.isTrending is bool) &&
+        data.isActive is bool &&
+        (!('playCount' in data) || (data.playCount is int && data.playCount >= 0)) &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidArtist(data, artistId) {
+      return data.keys().hasAll(['id', 'name', 'primaryLanguage', 'createdAt']) &&
+        data.keys().hasOnly(['id', 'name', 'primaryLanguage', 'bio', 'verified', 'createdAt']) &&
+        data.id is string && data.id == artistId && data.id.size() <= 128 &&
+        data.name is string && data.name.size() >= 1 && data.name.size() <= 160 &&
+        data.primaryLanguage is string && data.primaryLanguage.size() >= 1 && data.primaryLanguage.size() <= 64 &&
+        (!('bio' in data) || (data.bio is string && data.bio.size() <= 2000)) &&
+        (!('verified' in data) || data.verified is bool) &&
+        isValidTimestamp(data.createdAt);
+    }
+
+    function isValidAlbum(data, albumId) {
+      return data.keys().hasAll(['id', 'title', 'artist', 'createdAt']) &&
+        data.keys().hasOnly(['id', 'title', 'artist', 'language', 'genre', 'releaseDate', 'artworkUrl', 'createdAt']) &&
+        data.id is string && data.id == albumId && data.id.size() <= 128 &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 200 &&
+        data.artist is string && data.artist.size() >= 1 && data.artist.size() <= 160 &&
+        (!('language' in data) || (data.language is string && data.language.size() <= 64)) &&
+        (!('genre' in data) || (data.genre is string && data.genre.size() <= 64)) &&
+        (!('releaseDate' in data) || (data.releaseDate is string && data.releaseDate.size() <= 32)) &&
+        (!('artworkUrl' in data) || (data.artworkUrl is string && data.artworkUrl.size() <= 1024)) &&
+        isValidTimestamp(data.createdAt);
+    }
+
+    function isValidTaxonomy(data, itemId) {
+      return data.keys().hasAll(['id', 'name', 'isActive', 'createdAt']) &&
+        data.keys().hasOnly(['id', 'name', 'description', 'isActive', 'createdAt']) &&
+        data.id is string && data.id == itemId && data.id.size() <= 128 &&
+        data.name is string && data.name.size() >= 1 && data.name.size() <= 80 &&
+        (!('description' in data) || (data.description is string && data.description.size() <= 300)) &&
+        data.isActive is bool &&
+        isValidTimestamp(data.createdAt);
+    }
+
+    function isValidPlaylist(data) {
+      return data.keys().hasAll(['ownerId', 'title', 'isPublic', 'isFeatured', 'songCount', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['ownerId', 'ownerName', 'title', 'description', 'isPublic', 'isFeatured', 'songCount', 'createdAt', 'updatedAt']) &&
+        data.ownerId is string && data.ownerId.size() >= 1 && data.ownerId.size() <= 128 &&
+        (!('ownerName' in data) || (data.ownerName is string && data.ownerName.size() <= 100)) &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 120 &&
+        (!('description' in data) || (data.description is string && data.description.size() <= 500)) &&
+        data.isPublic is bool &&
+        data.isFeatured is bool &&
+        data.songCount is int && data.songCount >= 0 && data.songCount <= 1000 &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidPlaylistItem(data) {
+      return data.keys().hasAll(['songId', 'addedBy', 'position', 'addedAt']) &&
+        data.keys().hasOnly(['songId', 'addedBy', 'position', 'addedAt']) &&
+        data.songId is string && data.songId.size() >= 1 && data.songId.size() <= 128 &&
+        data.addedBy is string && data.addedBy.size() >= 1 && data.addedBy.size() <= 128 &&
+        data.position is int && data.position >= 0 && data.position <= 10000 &&
+        isValidTimestamp(data.addedAt);
+    }
+
+    function isValidUserFavorite(data, userId, songId) {
+      return data.keys().hasAll(['userId', 'songId', 'createdAt']) &&
+        data.keys().hasOnly(['userId', 'songId', 'createdAt']) &&
+        data.userId is string && data.userId == userId &&
+        data.songId is string && data.songId == songId &&
+        isValidTimestamp(data.createdAt);
+    }
+
+    function isValidHistory(data, userId) {
+      return data.keys().hasAll(['userId', 'songId', 'playedAt']) &&
+        data.keys().hasOnly(['userId', 'songId', 'title', 'artist', 'playedAt']) &&
+        data.userId is string && data.userId == userId &&
+        data.songId is string && data.songId.size() >= 1 && data.songId.size() <= 128 &&
+        (!('title' in data) || (data.title is string && data.title.size() <= 200)) &&
+        (!('artist' in data) || (data.artist is string && data.artist.size() <= 200)) &&
+        isValidTimestamp(data.playedAt);
+    }
+
+    function isValidDownload(data, userId, songId) {
+      return data.keys().hasAll(['userId', 'songId', 'licenseStatus', 'downloadedAt']) &&
+        data.keys().hasOnly(['userId', 'songId', 'licenseStatus', 'downloadedAt']) &&
+        data.userId is string && data.userId == userId &&
+        data.songId is string && data.songId == songId &&
+        data.licenseStatus in ['verified_cc', 'public_domain', 'original_licensed'] &&
+        isValidTimestamp(data.downloadedAt);
+    }
+
+    function isValidSubscription(data) {
+      return data.keys().hasAll(['userId', 'plan', 'status', 'createdAt']) &&
+        data.keys().hasOnly(['userId', 'plan', 'status', 'paymentId', 'createdAt']) &&
+        data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+        data.plan in ['free', 'premium_monthly', 'premium_yearly'] &&
+        data.status in ['active', 'pending_verification', 'expired', 'cancelled'] &&
+        (!('paymentId' in data) || (data.paymentId is string && data.paymentId.size() <= 128)) &&
+        isValidTimestamp(data.createdAt);
+    }
+
+    function isValidPayment(data) {
+      return data.keys().hasAll(['userId', 'plan', 'amountInr', 'gateway', 'status', 'createdAt']) &&
+        data.keys().hasOnly(['userId', 'userEmail', 'plan', 'amountInr', 'gateway', 'transactionRef', 'status', 'createdAt']) &&
+        data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+        (!('userEmail' in data) || (data.userEmail is string && data.userEmail.size() <= 254)) &&
+        data.plan in ['premium_monthly', 'premium_yearly'] &&
+        data.amountInr is number && data.amountInr > 0 && data.amountInr <= 100000 &&
+        data.gateway is string && data.gateway.size() >= 1 && data.gateway.size() <= 64 &&
+        (!('transactionRef' in data) || (data.transactionRef is string && data.transactionRef.size() <= 128)) &&
+        data.status in ['pending_verification', 'verified', 'rejected'] &&
+        isValidTimestamp(data.createdAt);
+    }
+
+    function isValidAdvertisement(data) {
+      return data.keys().hasAll(['placement', 'title', 'isActive', 'updatedAt']) &&
+        data.keys().hasOnly(['placement', 'title', 'bodyText', 'linkUrl', 'adsenseSlotId', 'isActive', 'updatedAt']) &&
+        data.placement in ['header', 'homepage', 'footer', 'banner'] &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 160 &&
+        (!('bodyText' in data) || (data.bodyText is string && data.bodyText.size() <= 400)) &&
+        (!('linkUrl' in data) || (data.linkUrl is string && data.linkUrl.size() <= 512)) &&
+        (!('adsenseSlotId' in data) || (data.adsenseSlotId is string && data.adsenseSlotId.size() <= 64)) &&
+        data.isActive is bool &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidNotification(data) {
+      return data.keys().hasAll(['title', 'message', 'category', 'targetUid', 'createdAt']) &&
+        data.keys().hasOnly(['title', 'message', 'category', 'targetUid', 'createdAt']) &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 160 &&
+        data.message is string && data.message.size() >= 1 && data.message.size() <= 1000 &&
+        data.category in ['new_release', 'featured', 'album', 'announcement', 'account'] &&
+        data.targetUid is string && data.targetUid.size() >= 1 && data.targetUid.size() <= 128 &&
+        isValidTimestamp(data.createdAt);
+    }
+
+    function isValidLicense(data) {
+      return data.keys().hasAll(['songId', 'songTitle', 'copyrightOwner', 'licenseType', 'status', 'createdAt']) &&
+        data.keys().hasOnly(['songId', 'songTitle', 'copyrightOwner', 'licenseType', 'documentRef', 'status', 'createdAt']) &&
+        data.songId is string && data.songId.size() >= 1 && data.songId.size() <= 128 &&
+        data.songTitle is string && data.songTitle.size() >= 1 && data.songTitle.size() <= 200 &&
+        data.copyrightOwner is string && data.copyrightOwner.size() >= 1 && data.copyrightOwner.size() <= 200 &&
+        data.licenseType is string && data.licenseType.size() >= 1 && data.licenseType.size() <= 100 &&
+        (!('documentRef' in data) || (data.documentRef is string && data.documentRef.size() <= 500)) &&
+        data.status in ['approved', 'pending', 'revoked'] &&
+        isValidTimestamp(data.createdAt);
+    }
+
+    function isValidCopyrightReport(data) {
+      return data.keys().hasAll(['reporterUid', 'songId', 'songTitle', 'reason', 'status', 'createdAt']) &&
+        data.keys().hasOnly(['reporterUid', 'reporterEmail', 'songId', 'songTitle', 'reason', 'details', 'status', 'createdAt']) &&
+        data.reporterUid is string && data.reporterUid.size() >= 1 && data.reporterUid.size() <= 128 &&
+        (!('reporterEmail' in data) || (data.reporterEmail is string && data.reporterEmail.size() <= 254)) &&
+        data.songId is string && data.songId.size() >= 1 && data.songId.size() <= 128 &&
+        data.songTitle is string && data.songTitle.size() >= 1 && data.songTitle.size() <= 200 &&
+        data.reason is string && data.reason.size() >= 3 && data.reason.size() <= 200 &&
+        (!('details' in data) || (data.details is string && data.details.size() <= 2000)) &&
+        data.status in ['open', 'reviewing', 'removed', 'dismissed'] &&
+        isValidTimestamp(data.createdAt);
+    }
+
+    function isValidFeedback(data) {
+      return data.keys().hasAll(['userId', 'name', 'kind', 'subject', 'message', 'status', 'createdAt']) &&
+        data.keys().hasOnly(['userId', 'name', 'email', 'kind', 'subject', 'message', 'status', 'createdAt']) &&
+        data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+        data.name is string && data.name.size() >= 1 && data.name.size() <= 100 &&
+        (!('email' in data) || (data.email is string && data.email.size() <= 254)) &&
+        data.kind in ['feedback', 'support', 'contact'] &&
+        data.subject is string && data.subject.size() >= 1 && data.subject.size() <= 160 &&
+        data.message is string && data.message.size() >= 1 && data.message.size() <= 2000 &&
+        data.status in ['open', 'resolved'] &&
+        isValidTimestamp(data.createdAt);
+    }
+
+    function isValidSiteSettings(data) {
+      return data.keys().hasAll(['siteTitle', 'tagline', 'contactEmail', 'location', 'defaultTheme', 'adsEnabled', 'updatedAt']) &&
+        data.keys().hasOnly(['siteTitle', 'tagline', 'contactEmail', 'location', 'defaultTheme', 'adsenseClientId', 'adsEnabled', 'footerCopyright', 'instagramUrl', 'youtubeUrl', 'xUrl', 'updatedAt']) &&
+        data.siteTitle is string && data.siteTitle.size() >= 1 && data.siteTitle.size() <= 100 &&
+        data.tagline is string && data.tagline.size() <= 200 &&
+        data.contactEmail is string && data.contactEmail.size() <= 254 &&
+        data.location is string && data.location.size() <= 160 &&
+        data.defaultTheme in ['dark', 'light'] &&
+        (!('adsenseClientId' in data) || (data.adsenseClientId is string && data.adsenseClientId.size() <= 64)) &&
+        data.adsEnabled is bool &&
+        (!('footerCopyright' in data) || (data.footerCopyright is string && data.footerCopyright.size() <= 200)) &&
+        (!('instagramUrl' in data) || (data.instagramUrl is string && data.instagramUrl.size() <= 256)) &&
+        (!('youtubeUrl' in data) || (data.youtubeUrl is string && data.youtubeUrl.size() <= 256)) &&
+        (!('xUrl' in data) || (data.xUrl is string && data.xUrl.size() <= 256)) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidAnalyticsDaily(data, dateKey) {
+      return data.keys().hasAll(['dateKey', 'visits', 'sessions', 'updatedAt']) &&
+        data.keys().hasOnly(['dateKey', 'visits', 'sessions', 'updatedAt']) &&
+        data.dateKey is string && data.dateKey == dateKey &&
+        data.dateKey.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$') &&
+        data.visits is int && data.visits >= 0 &&
+        data.sessions is int && data.sessions >= 0 &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    // Users & PII-isolated personal subcollections
+    match /users/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isValidId(userId) && isOwner(userId) &&
+        isValidUser(incoming(), userId) &&
+        incoming().role == 'user' &&
+        incoming().status == 'active' &&
+        incoming().subscriptionPlan == 'free' &&
+        incoming().subscriptionStatus == 'active' &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isValidId(userId) && isValidUser(incoming(), userId) && (
+        (isAdmin() &&
+          incoming().uid == existing().uid &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'photoURL', 'role', 'status', 'subscriptionPlan', 'subscriptionStatus', 'notifyNewReleases', 'notifyFeatured', 'notifyAnnouncements', 'updatedAt'])) ||
+        (isOwner(userId) &&
+          incoming().uid == existing().uid &&
+          incoming().email == existing().email &&
+          incoming().role == existing().role &&
+          incoming().status == existing().status &&
+          incoming().subscriptionPlan == existing().subscriptionPlan &&
+          incoming().subscriptionStatus == existing().subscriptionStatus &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'photoURL', 'notifyNewReleases', 'notifyFeatured', 'notifyAnnouncements', 'updatedAt']))
+      );
+      allow delete: if isValidId(userId) && isAdmin();
+
+      match /favorites/{songId} {
+        allow get: if isValidId(userId) && isValidId(songId) && isOwner(userId);
+        allow list: if isValidId(userId) && isOwner(userId);
+        allow create: if isValidId(userId) && isValidId(songId) && isOwner(userId) &&
+          isValidUserFavorite(incoming(), userId, songId) &&
+          incoming().createdAt == request.time;
+        allow delete: if isValidId(userId) && isValidId(songId) && isOwner(userId);
+      }
+
+      match /history/{historyId} {
+        allow get: if isValidId(userId) && isValidId(historyId) && isOwner(userId);
+        allow list: if isValidId(userId) && isOwner(userId);
+        allow create: if isValidId(userId) && isValidId(historyId) && isOwner(userId) &&
+          isValidHistory(incoming(), userId) &&
+          incoming().playedAt == request.time;
+        allow delete: if isValidId(userId) && isValidId(historyId) && isOwner(userId);
+      }
+
+      match /downloads/{songId} {
+        allow get: if isValidId(userId) && isValidId(songId) && isOwner(userId);
+        allow list: if isValidId(userId) && isOwner(userId);
+        allow create: if isValidId(userId) && isValidId(songId) && isOwner(userId) &&
+          isValidDownload(incoming(), userId, songId) &&
+          incoming().downloadedAt == request.time;
+        allow delete: if isValidId(userId) && isValidId(songId) && isOwner(userId);
+      }
+    }
+
+    // Admin registry
+    match /admins/{adminId} {
+      allow get: if isValidId(adminId) && (isOwner(adminId) || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isValidId(adminId) && isAdmin() &&
+        isValidAdminMember(incoming(), adminId) &&
+        incoming().createdAt == request.time;
+      allow delete: if isValidId(adminId) && isAdmin();
+    }
+
+    // Music Catalog (songs, artists, albums, genres, languages)
+    match /songs/{songId} {
+      allow get: if isValidId(songId) && (existing().isActive == true || isAdmin());
+      allow list: if existing().isActive == true || isAdmin();
+      allow create: if isValidId(songId) && isAdmin() &&
+        isValidSong(incoming(), songId) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isValidId(songId) && isAdmin() &&
+        isValidSong(incoming(), songId) &&
+        incoming().id == existing().id &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['title', 'artist', 'album', 'language', 'genre', 'category', 'durationSec', 'releaseDate', 'artworkUrl', 'audioUrl', 'lyrics', 'copyrightOwner', 'licenseStatus', 'isFeatured', 'isTrending', 'isActive', 'playCount', 'updatedAt']);
+      allow delete: if isValidId(songId) && isAdmin();
+    }
+
+    match /artists/{artistId} {
+      allow get: if isValidId(artistId);
+      allow list: if true;
+      allow create: if isValidId(artistId) && isAdmin() &&
+        isValidArtist(incoming(), artistId) &&
+        incoming().createdAt == request.time;
+      allow update: if isValidId(artistId) && isAdmin() &&
+        isValidArtist(incoming(), artistId) &&
+        incoming().id == existing().id &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['name', 'primaryLanguage', 'bio', 'verified']);
+      allow delete: if isValidId(artistId) && isAdmin();
+    }
+
+    match /albums/{albumId} {
+      allow get: if isValidId(albumId);
+      allow list: if true;
+      allow create: if isValidId(albumId) && isAdmin() &&
+        isValidAlbum(incoming(), albumId) &&
+        incoming().createdAt == request.time;
+      allow update: if isValidId(albumId) && isAdmin() &&
+        isValidAlbum(incoming(), albumId) &&
+        incoming().id == existing().id &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['title', 'artist', 'language', 'genre', 'releaseDate', 'artworkUrl']);
+      allow delete: if isValidId(albumId) && isAdmin();
+    }
+
+    match /genres/{genreId} {
+      allow get: if isValidId(genreId);
+      allow list: if true;
+      allow create: if isValidId(genreId) && isAdmin() &&
+        isValidTaxonomy(incoming(), genreId) &&
+        incoming().createdAt == request.time;
+      allow update: if isValidId(genreId) && isAdmin() &&
+        isValidTaxonomy(incoming(), genreId) &&
+        incoming().id == existing().id &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['name', 'description', 'isActive']);
+      allow delete: if isValidId(genreId) && isAdmin();
+    }
+
+    match /languages/{languageId} {
+      allow get: if isValidId(languageId);
+      allow list: if true;
+      allow create: if isValidId(languageId) && isAdmin() &&
+        isValidTaxonomy(incoming(), languageId) &&
+        incoming().createdAt == request.time;
+      allow update: if isValidId(languageId) && isAdmin() &&
+        isValidTaxonomy(incoming(), languageId) &&
+        incoming().id == existing().id &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['name', 'description', 'isActive']);
+      allow delete: if isValidId(languageId) && isAdmin();
+    }
+
+    // Playlists & Playlist Songs Subcollection (Master Gate)
+    match /playlists/{playlistId} {
+      allow get: if isValidId(playlistId) && (
+        existing().isPublic == true ||
+        (isVerifiedUser() && existing().ownerId == request.auth.uid) ||
+        isAdmin()
+      );
+      allow list: if existing().isPublic == true ||
+        (isVerifiedUser() && existing().ownerId == request.auth.uid) ||
+        isAdmin();
+      allow create: if isValidId(playlistId) && isVerifiedUser() &&
+        isValidPlaylist(incoming()) &&
+        incoming().ownerId == request.auth.uid &&
+        (incoming().isFeatured == false || isAdmin()) &&
+        incoming().songCount == 0 &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isValidId(playlistId) && isVerifiedUser() &&
+        isValidPlaylist(incoming()) &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time && (
+        isAdmin() ||
+        (existing().ownerId == request.auth.uid &&
+          incoming().isFeatured == existing().isFeatured &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['title', 'description', 'isPublic', 'songCount', 'updatedAt']))
+      );
+      allow delete: if isValidId(playlistId) && (
+        (isVerifiedUser() && existing().ownerId == request.auth.uid) ||
+        isAdmin()
+      );
+
+      match /items/{itemId} {
+        allow get: if isValidId(playlistId) && isValidId(itemId) && (
+          get(/databases/$(database)/documents/playlists/$(playlistId)).data.isPublic == true ||
+          (isVerifiedUser() && get(/databases/$(database)/documents/playlists/$(playlistId)).data.ownerId == request.auth.uid) ||
+          isAdmin()
+        );
+        allow list: if isValidId(playlistId) && (
+          get(/databases/$(database)/documents/playlists/$(playlistId)).data.isPublic == true ||
+          (isVerifiedUser() && get(/databases/$(database)/documents/playlists/$(playlistId)).data.ownerId == request.auth.uid) ||
+          isAdmin()
+        );
+        allow create: if isValidId(playlistId) && isValidId(itemId) && isVerifiedUser() &&
+          isValidPlaylistItem(incoming()) &&
+          incoming().addedBy == request.auth.uid &&
+          incoming().addedAt == request.time &&
+          exists(/databases/$(database)/documents/playlists/$(playlistId)) && (
+          get(/databases/$(database)/documents/playlists/$(playlistId)).data.ownerId == request.auth.uid ||
+          isAdmin()
+        );
+        allow delete: if isValidId(playlistId) && isValidId(itemId) && isVerifiedUser() &&
+          exists(/databases/$(database)/documents/playlists/$(playlistId)) && (
+          get(/databases/$(database)/documents/playlists/$(playlistId)).data.ownerId == request.auth.uid ||
+          isAdmin()
+        );
+      }
+    }
+
+    // Subscriptions & Payments (no self-activation without Admin verification)
+    match /subscriptions/{subscriptionId} {
+      allow get: if isValidId(subscriptionId) && (
+        (isVerifiedUser() && existing().userId == request.auth.uid) ||
+        isAdmin()
+      );
+      allow list: if (isVerifiedUser() && existing().userId == request.auth.uid) || isAdmin();
+      allow create: if isValidId(subscriptionId) && isAdmin() &&
+        isValidSubscription(incoming()) &&
+        incoming().createdAt == request.time;
+      allow update: if isValidId(subscriptionId) && isAdmin() &&
+        isValidSubscription(incoming()) &&
+        incoming().userId == existing().userId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['plan', 'status', 'paymentId']);
+      allow delete: if isValidId(subscriptionId) && isAdmin();
+    }
+
+    match /payments/{paymentId} {
+      allow get: if isValidId(paymentId) && (
+        (isVerifiedUser() && existing().userId == request.auth.uid) ||
+        isAdmin()
+      );
+      allow list: if (isVerifiedUser() && existing().userId == request.auth.uid) || isAdmin();
+      allow create: if isValidId(paymentId) && isVerifiedUser() &&
+        isValidPayment(incoming()) &&
+        incoming().userId == request.auth.uid &&
+        incoming().status == 'pending_verification' &&
+        incoming().createdAt == request.time;
+      allow update: if isValidId(paymentId) && isAdmin() &&
+        isValidPayment(incoming()) &&
+        incoming().userId == existing().userId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['status', 'transactionRef']);
+      allow delete: if isValidId(paymentId) && isAdmin();
+    }
+
+    // Advertisements
+    match /advertisements/{adId} {
+      allow get: if isValidId(adId) && (existing().isActive == true || isAdmin());
+      allow list: if existing().isActive == true || isAdmin();
+      allow create: if isValidId(adId) && isAdmin() &&
+        isValidAdvertisement(incoming()) &&
+        incoming().updatedAt == request.time;
+      allow update: if isValidId(adId) && isAdmin() &&
+        isValidAdvertisement(incoming()) &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['placement', 'title', 'bodyText', 'linkUrl', 'adsenseSlotId', 'isActive', 'updatedAt']);
+      allow delete: if isValidId(adId) && isAdmin();
+    }
+
+    // Notifications
+    match /notifications/{notificationId} {
+      allow get: if isValidId(notificationId) && (
+        existing().targetUid == 'all' ||
+        (isVerifiedUser() && existing().targetUid == request.auth.uid) ||
+        isAdmin()
+      );
+      allow list: if existing().targetUid == 'all' ||
+        (isVerifiedUser() && existing().targetUid == request.auth.uid) ||
+        isAdmin();
+      allow create: if isValidId(notificationId) && isAdmin() &&
+        isValidNotification(incoming()) &&
+        incoming().createdAt == request.time;
+      allow delete: if isValidId(notificationId) && isAdmin();
+    }
+
+    // Copyright Licenses & Takedown Reports
+    match /copyright_licenses/{licenseId} {
+      allow get: if isValidId(licenseId) && isAdmin();
+      allow list: if isAdmin();
+      allow create: if isValidId(licenseId) && isAdmin() &&
+        isValidLicense(incoming()) &&
+        incoming().createdAt == request.time;
+      allow update: if isValidId(licenseId) && isAdmin() &&
+        isValidLicense(incoming()) &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['songTitle', 'copyrightOwner', 'licenseType', 'documentRef', 'status']);
+      allow delete: if isValidId(licenseId) && isAdmin();
+    }
+
+    match /copyright_reports/{reportId} {
+      allow get: if isValidId(reportId) && (
+        (isVerifiedUser() && existing().reporterUid == request.auth.uid) ||
+        isAdmin()
+      );
+      allow list: if (isVerifiedUser() && existing().reporterUid == request.auth.uid) || isAdmin();
+      allow create: if isValidId(reportId) && isVerifiedUser() &&
+        isValidCopyrightReport(incoming()) &&
+        incoming().reporterUid == request.auth.uid &&
+        incoming().status == 'open' &&
+        incoming().createdAt == request.time;
+      allow update: if isValidId(reportId) && isAdmin() &&
+        isValidCopyrightReport(incoming()) &&
+        incoming().reporterUid == existing().reporterUid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['status']);
+      allow delete: if isValidId(reportId) && isAdmin();
+    }
+
+    // Feedback, Support & Contact
+    match /feedback/{feedbackId} {
+      allow get: if isValidId(feedbackId) && (
+        (isVerifiedUser() && existing().userId == request.auth.uid) ||
+        isAdmin()
+      );
+      allow list: if (isVerifiedUser() && existing().userId == request.auth.uid) || isAdmin();
+      allow create: if isValidId(feedbackId) && isVerifiedUser() &&
+        isValidFeedback(incoming()) &&
+        incoming().userId == request.auth.uid &&
+        incoming().status == 'open' &&
+        incoming().createdAt == request.time;
+      allow update: if isValidId(feedbackId) && isAdmin() &&
+        isValidFeedback(incoming()) &&
+        incoming().userId == existing().userId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['status']);
+      allow delete: if isValidId(feedbackId) && isAdmin();
+    }
+
+    // Website Settings
+    match /settings/{settingId} {
+      allow get: if isValidId(settingId);
+      allow list: if false;
+      allow create: if isValidId(settingId) && isAdmin() &&
+        isValidSiteSettings(incoming()) &&
+        incoming().updatedAt == request.time;
+      allow update: if isValidId(settingId) && isAdmin() &&
+        isValidSiteSettings(incoming()) &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['siteTitle', 'tagline', 'contactEmail', 'location', 'defaultTheme', 'adsenseClientId', 'adsEnabled', 'footerCopyright', 'instagramUrl', 'youtubeUrl', 'xUrl', 'updatedAt']);
+      allow delete: if isValidId(settingId) && isAdmin();
+    }
+
+    // Real Analytics (daily counters)
+    match /analytics_daily/{dateKey} {
+      allow get: if isAdmin();
+      allow list: if isAdmin();
+      allow create: if isValidId(dateKey) && isVerifiedUser() &&
+        isValidAnalyticsDaily(incoming(), dateKey) &&
+        incoming().visits <= 1 &&
+        incoming().sessions <= 1 &&
+        incoming().updatedAt == request.time;
+      allow update: if isValidId(dateKey) && isVerifiedUser() &&
+        isValidAnalyticsDaily(incoming(), dateKey) &&
+        incoming().dateKey == existing().dateKey &&
+        incoming().visits >= existing().visits &&
+        incoming().visits <= existing().visits + 1 &&
+        incoming().sessions >= existing().sessions &&
+        incoming().sessions <= existing().sessions + 1 &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['visits', 'sessions', 'updatedAt']);
+      allow delete: if isValidId(dateKey) && isAdmin();
+    }
+  }
+}
